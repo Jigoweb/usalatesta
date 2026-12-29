@@ -122,6 +122,31 @@ export default function Support() {
                 </div>
               )}
             </div>
+
+            {/* CeIS */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                onClick={() => toggleItem('ceis')}
+                className="w-full flex items-center justify-between p-4 hover:bg-gray-50 transition-colors"
+              >
+                <span className="font-bold text-gray-900 text-left pr-4">
+                  CeIS - Centri Italiani di Solidarietà
+                </span>
+                {expandedItems.has('ceis') ? (
+                  <ChevronUp size={20} className="text-gray-600 shrink-0" />
+                ) : (
+                  <ChevronDown size={20} className="text-gray-600 shrink-0" />
+                )}
+              </button>
+              {expandedItems.has('ceis') && (
+                <div className="px-4 pb-4">
+                  <p className="text-gray-700 text-sm leading-relaxed">
+                    I CeIS offrono accoglienza, ascolto e percorsi di supporto per le dipendenze, compreso il Disturbo da Gioco d&apos;Azzardo. Nella ricerca dei Centri Aiuto trovi i recapiti della sede disponibile, con telefono, email, sito e indirizzo.
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="bg-primary-blue/5 border-2 border-gray-200 rounded-2xl p-5 mt-8">
