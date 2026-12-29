@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, Search, MapPin, Phone, Mail } from 'lucide-react';
+import { ChevronLeft, Search, MapPin, Phone, Mail, Globe } from 'lucide-react';
 import centersData from '../dati/C_17_bancheDati_32_0_0_file.json';
 import { konsumerCenters } from '../dati/konsumerData';
+import { ceisCenters } from '../dati/ceisData';
 import { trackOutboundClick } from '../utils/analytics';
 
 // ─── SerD data ────────────────────────────────────────────────────────────────
@@ -10,17 +11,48 @@ import { trackOutboundClick } from '../utils/analytics';
 // __EMPTY_7=Indirizzo, __EMPTY_10=Provincia, __EMPTY_11=Telefono, __EMPTY_13=Email
 
 interface Center {
-  type: 'serd' | 'konsumer';
+  type: 'serd' | 'konsumer' | 'ceis';
   id: string;
   region: string;
   city: string;
   province: string;
   name: string;
+  sede?: string;
   address: string;
   cap?: string;
   phone?: string;
   phoneGreen?: string;
   email?: string;
+  emails?: string[];
+  website?: string;
+}
+
+const CENTER_TYPE_STYLES = {
+  serd: {
+    label: 'SerD',
+    border: 'border-l-primary-blue',
+    badge: 'bg-blue-100 text-blue-700',
+  },
+  konsumer: {
+    label: 'Konsumer',
+    border: 'border-l-emerald-500',
+    badge: 'bg-emerald-100 text-emerald-700',
+  },
+  ceis: {
+    label: 'CeIS',
+    border: 'border-l-tertiary-petrol',
+    badge: 'bg-cyan-100 text-cyan-800',
+  },
+} as const;
+
+function centerEmails(center: Center): string[] {
+  if (center.emails?.length) {
+    return center.emails.map(email => email.trim()).filter(Boolean);
+  }
+  if (center.email && center.email !== '--------') {
+    return [center.email.trim()];
+  }
+  return [];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,6 +72,7 @@ const serdCenters: Center[] = (centersData as any[]).slice(3).map((row: any) => 
 const allCenters: Center[] = [
   ...serdCenters,
   ...konsumerCenters.map(k => ({ ...k, type: 'konsumer' as const })),
+  ...ceisCenters,
 ];
 
 // ─── Component ────────────────────────────────────────────────────────────────
@@ -85,9 +118,10 @@ export default function HelpCenters() {
         {/* Filters */}
         <div className="bg-white p-4 rounded-xl shadow-sm space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Regione</label>
+            <label htmlFor="help-centers-region" className="block text-sm font-medium text-gray-700 mb-1">Regione</label>
             <div className="relative">
               <select
+                id="help-centers-region"
                 value={region}
                 onChange={(e) => { setRegion(e.target.value); setCity(''); }}
                 className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg appearance-none focus:outline-none focus:ring-2 focus:ring-primary-blue"
@@ -102,9 +136,10 @@ export default function HelpCenters() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Comune</label>
+            <label htmlFor="help-centers-city" className="block text-sm font-medium text-gray-700 mb-1">Comune</label>
             <div className="relative">
               <select
+                id="help-centers-city"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
                 disabled={!region}
@@ -130,31 +165,32 @@ export default function HelpCenters() {
 
           {filteredCenters.map((center, idx) => {
             const isKonsumer = center.type === 'konsumer';
-            const fullAddress = `${center.address}, ${center.city} (${center.province})`;
+            const typeStyle = CENTER_TYPE_STYLES[center.type];
+            const emails = centerEmails(center);
+            const fullAddress = center.cap
+              ? `${center.address}, ${center.cap} ${center.city} (${center.province})`
+              : `${center.address}, ${center.city} (${center.province})`;
             const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`;
 
             return (
               <div
-                key={idx}
-                className={`bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden border-l-4 ${
-                  isKonsumer ? 'border-l-emerald-500' : 'border-l-primary-blue'
-                }`}
+                key={center.id || idx}
+                className={`bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow overflow-hidden border-l-4 ${typeStyle.border}`}
               >
                 {/* Badge strip */}
                 <div className="px-5 pt-4 pb-2 flex items-start gap-2">
                   <div className="flex-1">
                     <span
-                      className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-2 ${
-                        isKonsumer
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-blue-100 text-blue-700'
-                      }`}
+                      className={`inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-2 ${typeStyle.badge}`}
                     >
-                      {isKonsumer ? 'Konsumer' : 'SerD'}
+                      {typeStyle.label}
                     </span>
                     <h3 className="font-bold text-gray-800 text-base leading-snug">
                       {center.name}
                     </h3>
+                    {center.sede && (
+                      <p className="text-sm text-gray-500 mt-1">{center.sede}</p>
+                    )}
                   </div>
                 </div>
 
@@ -201,18 +237,34 @@ export default function HelpCenters() {
                   )}
 
                   {/* Email */}
-                  {center.email && center.email !== '--------' && (
+                  {emails.map(email => (
                     <a
-                      href={`mailto:${center.email.trim()}`}
+                      key={email}
+                      href={`mailto:${email}`}
                       className="flex items-center p-3 rounded-lg hover:bg-gray-50 transition-colors group"
                     >
                       <Mail size={18} className="mr-3 text-primary-blue flex-shrink-0" />
-                      <span className="text-sm text-gray-700 truncate flex-1">{center.email.trim()}</span>
+                      <span className="text-sm text-gray-700 truncate flex-1">{email}</span>
+                    </a>
+                  ))}
+
+                  {/* Sito internet */}
+                  {center.website && (
+                    <a
+                      href={center.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center p-3 rounded-lg hover:bg-gray-50 transition-colors group"
+                    >
+                      <Globe size={18} className="mr-3 text-primary-blue flex-shrink-0" />
+                      <span className="text-sm text-gray-700 truncate flex-1">
+                        {center.website.replace(/^https?:\/\//, '')}
+                      </span>
                     </a>
                   )}
 
                   {/* Divider */}
-                  {(center.phone || center.email) && (
+                  {(center.phone || emails.length > 0 || center.website) && (
                     <div className="border-t border-gray-100 my-1" />
                   )}
 
